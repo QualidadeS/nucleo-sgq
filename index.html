@@ -3451,7 +3451,6 @@ dialog[open]::backdrop{background:rgba(15,23,42,.58)}
       </button>
       <div class="top-sync-controls">
         <button class="top-btn" type="button" onclick="syncNow()">↻ Sincronizar</button>
-        <button class="top-btn" type="button" id="nucleoTestMail" hidden>Enviar teste</button>
         <button class="top-btn top-kpi-button" type="button" onclick="nucleoOpenKpiEditor()" title="Personalizar indicadores" aria-label="Personalizar indicadores">⚙</button>
       </div>
       <span id="syncMsg" role="status" title="Clique para ler a mensagem completa" onclick="if(this.textContent)alert(this.textContent)" style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(11px * var(--nucleo-font-scale, 1));cursor:pointer"></span>
@@ -6343,8 +6342,7 @@ function renderSupplierIndicatorsWorkspace(){
 <script src="assets/modules-v2/nc/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/indicators/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/announcements/module.js?v=20261023-modular-full-test-v4-safe"></script>
-<script src="assets/team-load-local-v47.js?v=20261027-team-local-central"></script>
-<script src="assets/nucleo-app-teste-sac-submodulos-v179.js?v=20261130-equipe-central"></script>
+<script src="assets/nucleo-app-teste-sac-submodulos-v179.js?v=20261130-sistema-producao"></script>
 <script src="assets/ro-apresentacao.js?v=20261125-escopo-pessoal"></script>
 <script src="assets/acoes-manuais.js?v=20261126-sgq-todas-acoes"></script>
 <script src="assets/api-source-lock-teste-v171.js?v=20261130-promocao"></script>
@@ -8201,7 +8199,6 @@ html[data-nucleo-theme="dark"] #cfgBackend .admin-correction-note {
 .test-email-dialog form { display:grid; gap:12px; }
 .test-email-dialog label { display:grid; gap:5px; }
 .test-email-dialog .actions { justify-content:flex-end; }
-#nucleoTestMail[hidden] { display:none !important; }
 </style>
 <style>
 #unitQualitySettings:not([open]) {
@@ -8469,4 +8466,4 @@ html[data-nucleo-accent] .sidebar #modulePersonal .side-module-body .side-item.a
   <form method="dialog" style="display:flex;justify-content:flex-end"><button class="btn secondary">Fechar</button></form>
   <div id="roInvestigationDialogContent"></div>
 </dialog>
-<script src="assets/ro-investigacao.js?v=20261125-v2"></script><script src="assets/ro-tipo-historico.js?v=20261126-historico-resumido"></script></body></html>
+<script src="assets/ro-investigacao.js?v=20261125-v2"></script><script src="assets/ro-tipo-historico.js?v=20261130-historico-producao"></script></body></html>
