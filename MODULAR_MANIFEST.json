@@ -1,12 +1,12 @@
 {
-  "build": "20261124-producao-validacao-teste",
-  "environment": "PRODUCAO",
+  "build": "20261023-modular-teste-v11-ro-slides-modelo-central-mm",
+  "environment": "TESTE",
   "architecture": "modular-monolith",
   "rules": {
-    "productionUntouched": false,
+    "productionUntouched": true,
     "moduleChangesStayInsideModule": true,
     "sharedChangesOnlyInCore": true,
-    "backendSource": "Script/Código.txt"
+    "backendSource": "Nucleo_AppsScript_PRODUCAO.txt"
   },
   "modules": {
     "comunicados": {
