@@ -1328,6 +1328,7 @@ function applyPortalBackendSnapshot(snapshot){
   }
   if(Array.isArray(data.users)){
     const filteredUsers=data.users.filter(u=>!isDeletedUserRecord(u));
+    if(currentSession?.authToken)nucleoTeamSnapshot={token:currentSession.authToken,users:filteredUsers};
     localStorage.setItem(USERS_KEY,JSON.stringify(filteredUsers));
     if(nucleoInlineTeamData?.length&&document.getElementById('overviewTeamPeople'))nucleoRenderInlineTeam(nucleoInlineTeamExpanded);
   }
@@ -1544,6 +1545,7 @@ async function loadPortalBackend(showMessage,options,load){
     nucleoUrlFetchQuotaUntil=0;
     nucleoSetCentralSyncState('synced','Base central confirmada. Os dados em tela estão atualizados.',lastUpdated);
     updateBackendStatus(true,'Base central conectada.');
+    if(document.getElementById('overviewTeam')&&!nucleoInlineTeamAt)nucleoEnsureInlineTeam();
 
     try{
       refreshSectorSelectors();
@@ -18469,17 +18471,28 @@ function finalizeAndSendSac(id){
 }
 
 
+var nucleoTeamSnapshot=null;
 var nucleoInlineTeamExpanded=false,nucleoInlineTeamKey='',nucleoInlineTeamPromise=null,nucleoInlineTeamAt=0,nucleoInlineTeamData=[];
 async function nucleoEnsureInlineTeam(){
  const page=document.getElementById('listView');if(!page)return;
  let box=document.getElementById('overviewTeam');if(!box){box=document.createElement('section');box.id='overviewTeam';box.className='overview-panel';box.style.marginTop='16px';box.innerHTML='<h3 style="margin:0 0 10px">Minha equipe</h3><div id="overviewTeamFilters" class="actions" style="align-items:center"></div><div id="overviewTeamPeople" role="status">Carregando equipe…</div>';page.appendChild(box);}
  const key=JSON.stringify([getSession()?.email,getSession()?.personId,getSession()?.name,getSession()?.authToken]);
  if(key===nucleoInlineTeamKey&&(nucleoInlineTeamPromise||Date.now()-nucleoInlineTeamAt<60000))return;
+ if(key!==nucleoInlineTeamKey){nucleoInlineTeamData=[];document.getElementById('overviewTeamFilters').replaceChildren();}
  nucleoInlineTeamKey=key;nucleoInlineTeamAt=0;document.getElementById('overviewTeamPeople').textContent='Carregando equipe…';
+ const token=getSession()?.authToken;
  const request=nucleoLoadTeamProfiles();nucleoInlineTeamPromise=request;
- try{const result=await request;if(key!==nucleoInlineTeamKey)return;if(!result?.sucesso)throw Error(result?.erro||'Consulta não concluída.');nucleoInlineTeamData=result.teams||[];nucleoInlineTeamAt=Date.now();
+ try{const result=await request;if(key!==nucleoInlineTeamKey||getSession()?.authToken!==token)return;if(!result?.sucesso)throw Error(result?.erro||'Consulta não concluída.');nucleoInlineTeamData=result.teams||[];nucleoInlineTeamAt=Date.now();
  document.getElementById('overviewTeamFilters').innerHTML='<label>Setor <select id="overviewTeamSector" onchange="nucleoRenderInlineTeam(false)"><option value="all">Todos os meus setores</option>'+[...new Set(nucleoInlineTeamData.map(t=>t.sector))].map(t=>'<option value="'+escapeHtml(t)+'">'+escapeHtml(t)+'</option>').join('')+'</select></label><label>Unidade <select id="overviewTeamUnit" onchange="nucleoRenderInlineTeam(false)"><option value="all">Todas as minhas unidades</option>'+[...new Set(nucleoInlineTeamData.map(t=>t.unit))].map(t=>'<option value="'+escapeHtml(t)+'">'+(t==='filial'?'Filial — Linhares':'Matriz')+'</option>').join('')+'</select></label>';nucleoRenderInlineTeam(false);
- }catch(e){if(key===nucleoInlineTeamKey)document.getElementById('overviewTeamPeople').textContent='Não foi possível carregar a equipe. Clique em Atualizar para tentar novamente.';}finally{if(nucleoInlineTeamPromise===request)nucleoInlineTeamPromise=null;}
+ }catch(e){
+   if(key===nucleoInlineTeamKey&&getSession()?.authToken===token){
+     const host=document.getElementById('overviewTeamPeople');
+     const retry=document.createElement('button');
+     retry.type='button';retry.className='btn secondary';retry.textContent='Tentar novamente';
+     retry.onclick=()=>nucleoEnsureInlineTeam();
+     host.replaceChildren(document.createTextNode('Não foi possível carregar a equipe. '),retry);
+   }
+ }finally{if(nucleoInlineTeamPromise===request)nucleoInlineTeamPromise=null;}
 }
 function nucleoUniqueTeamPeople(teams,sector,unit){
  const people=new Map();
@@ -18494,11 +18507,61 @@ function nucleoUniqueTeamPeople(teams,sector,unit){
  });
  return [...people.values()];
 }
+function nucleoTeamsFromConfirmedSnapshot(session){
+ const snapshot=nucleoTeamSnapshot;
+ if(!session?.authToken||snapshot?.token!==session.authToken||!nucleoCentralDataConfirmed())return null;
+ const units=nucleoTeamRegisteredUnits(session);
+ const normalize=sector=>normalizePersonName(sector||'');
+ const isQuality=sector=>['sgq','qualidade','sgq e qualidade'].includes(normalize(sector));
+ const scopes=new Map();
+ const add=(unit,sector)=>{
+   if(!units.includes(unit)||!sector)return;
+   const name=isQuality(sector)?'SGQ e Qualidade':sector;
+   scopes.set(unit+'|'+normalize(name),{unit,sector:name});
+ };
+ const primary=explicitPortalUnit(session.unit);
+ if(primary)add(primary,session.sector);
+ for(const membership of session.sectorMemberships||[])add(explicitPortalUnit(membership.unit),membership.sector);
+ for(const sector of session.managedSectors||[])add(primary,sector);
+ if(session.role==='quality'||nucleoPersonPermissions(session).sgq===true||isQuality(session.sector))
+   for(const unit of units)add(unit,'SGQ e Qualidade');
+ const teams=[...scopes.values()].map(scope=>{
+   const people=snapshot.users.filter(user=>{
+     if(!user||isDeletedUserRecord(user)||user.active===false||!['approved','aprovado'].includes(normalize(user.approvalStatus||'approved'))||['nao','false','inativo'].includes(normalize(user.active))||['inactive','inativo'].includes(normalize(user.status)))return false;
+     const direct=explicitPortalUnit(user.unit)===scope.unit;
+     const sectors=[...(direct?[user.sector,...(user.managedSectors||[])]:[]),...(user.sectorMemberships||[]).filter(m=>explicitPortalUnit(m.unit)===scope.unit).map(m=>m.sector)];
+     if(isQuality(scope.sector)){
+       const permissions=nucleoPersonPermissions(user);
+       const qualityMember=user.role==='quality'||permissions.sgq===true||isQuality(user.sector);
+       return sectors.some(isQuality)||(qualityMember&&nucleoTeamRegisteredUnits(user).includes(scope.unit));
+     }
+     return sectors.some(sector=>normalize(sector)===normalize(scope.sector));
+   }).map(user=>({
+     personKey:String(user.personId||user.storageId||user.email||[user.name,scope.unit,scope.sector].join('|')),
+     name:user.name,description:user.description,jobTitle:user.jobTitle,workDescription:user.workDescription,avatar:user.avatar,
+     primarySector:user.sector,accessUnits:nucleoTeamRegisteredUnits(user),
+     manager:explicitPortalUnit(user.unit)===scope.unit&&(user.managedSectors||[]).some(sector=>normalize(sector)===normalize(scope.sector)),
+     self:session.personId?user.personId===session.personId:!!session.email&&normalizeAnswer(user.email)===normalizeAnswer(session.email)
+   }));
+   people.sort((a,b)=>Number(b.manager)-Number(a.manager)||String(a.name||'').localeCompare(String(b.name||''),'pt-BR'));
+   return {...scope,people};
+ });
+ return teams.some(team=>team.people.length)?{sucesso:true,teams}:null;
+}
 async function nucleoLoadTeamProfiles(){
- const token=getSession()?.authToken;
- const result=await portalJsonp({acao:'portal_my_team'},60000);
- if(getSession()?.authToken!==token)throw Error('A sessão mudou durante a consulta.');
- return result;
+ const session=getSession(),token=session?.authToken;
+ if(!token)throw Error('Entre no Núcleo para consultar a equipe.');
+ try{
+   const result=await portalJsonp({acao:'portal_my_team'},20000,nucleoSessionApiBase(token));
+   if(getSession()?.authToken!==token)throw Error('A sessão mudou durante a consulta.');
+   if(!result?.sucesso||!Array.isArray(result.teams))throw Error(result?.erro||'A base central não retornou a lista da equipe.');
+   return result;
+ }catch(error){
+   if(getSession()?.authToken!==token||nucleoSessionError({sucesso:false,erro:error.message}))throw error;
+   const fallback=nucleoTeamsFromConfirmedSnapshot(session);
+   if(fallback)return fallback;
+   throw error;
+ }
 }
 
 function nucleoTeamRegisteredUnits(user){
@@ -18541,7 +18604,7 @@ function nucleoRenderInlineTeam(expanded){
  host.innerHTML='<div class="inline-team-grid">'+people.slice(0,expanded?people.length:limit).map(person=>nucleoTeamPersonCard(person,directory)).join('')+'</div>'+(people.length>limit?'<button class="btn secondary" style="margin-top:12px" onclick="nucleoRenderInlineTeam('+(!expanded)+')">'+(expanded?'Ver menos':'Ver mais')+'</button>':'')+(!people.length?'<p class="small">Nenhuma equipe disponível para esta seleção.</p>':'');
  const grid=host.querySelector('.inline-team-grid');grid.style.gridTemplateColumns='repeat('+columns+',minmax(0,1fr))';
 }
-window.addEventListener('resize',()=>{clearTimeout(window.nucleoTeamResizeTimer);window.nucleoTeamResizeTimer=setTimeout(()=>{if(document.getElementById('overviewTeamPeople'))nucleoRenderInlineTeam(false);},150);});
+window.addEventListener('resize',()=>{clearTimeout(window.nucleoTeamResizeTimer);window.nucleoTeamResizeTimer=setTimeout(()=>{if(nucleoInlineTeamAt&&document.getElementById('overviewTeamPeople'))nucleoRenderInlineTeam(false);},150);});
 
 async function nucleoSaveProfessionalProfile(button){
  const status=document.getElementById('profileProfessionalStatus');button.disabled=true;status.textContent='Salvando na base central…';
