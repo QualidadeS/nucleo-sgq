@@ -1469,7 +1469,7 @@ async function loadPortalBackend(showMessage,options,load){
       let res;
       for(let attempt=0;attempt<2;attempt++){
         try{
-          res=await portalJsonp({acao:'nucleo_test_load_part',parte:part},90000,syncBase);
+          res=await portalJsonp({acao:'portal_load_part',parte:part},90000,syncBase);
           if(!res||res.sucesso!==true)throw new Error(res?.erro||res?.error||'A base não confirmou a etapa.');
           break;
         }catch(error){
@@ -1481,7 +1481,7 @@ async function loadPortalBackend(showMessage,options,load){
       if(getSession()?.authToken!==token)return false;
       if(!res||res.sucesso===false)throw new Error(res?.erro||res?.error||'A base não confirmou a etapa.');
       if(res.parte!==part||!res.dados||typeof res.dados!=='object'||Array.isArray(res.dados)){
-        throw new Error('A implantação conectada não reconheceu a etapa '+part+' da sincronização de teste. Confira se a URL publicada em assets/nucleo-runtime-config.js aponta para a implantação atual do Apps Script de teste.');
+        throw new Error('A API de produção retornou um formato incompatível na etapa '+part+'. Confira a versão implantada do Apps Script de produção.');
       }
 
       applyPortalBackendSnapshot(res);
