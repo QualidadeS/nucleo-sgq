@@ -3208,6 +3208,12 @@ async function syncPublicPortalConfig(confirmedBase=''){
     if(!base)throw new Error('URL do Apps Script TESTE não configurada neste navegador.');
 
     const res=await portalJsonp({acao:'portal_public_config'},20000,base);
+    if(res?.sucesso){
+      const restricted=res.maintenance===true;
+      document.getElementById('nucleoMaintenanceNotice')?.toggleAttribute('hidden',!restricted);
+      document.getElementById('registerTabBtn')?.toggleAttribute('hidden',restricted);
+      if(restricted&&!document.getElementById('registerMode')?.classList.contains('hidden'))showAuthMode('login');
+    }
     if(!res?.sucesso||!res.config)throw new Error(res?.erro||'A configuração central não respondeu.');
 
     // AMBIENTE TESTE: a URL já confirmada neste navegador é a autoridade.
