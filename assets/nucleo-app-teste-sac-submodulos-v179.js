@@ -1422,6 +1422,12 @@ async function syncPortalBackend(showMessage=false,options={}){
   try{return await load.promise}
   finally{nucleoCentralLoad=null}
 }
+function isCompletePortalSnapshot(snapshot){
+  const data=snapshot?.dados;
+  return snapshot?.sucesso===true && !snapshot.parte &&
+    !!data?.config && typeof data.config==='object' && !Array.isArray(data.config) &&
+    ['users','unitConfigs','triage','pdcaSent'].every(key=>Array.isArray(data[key]));
+}
 async function loadPortalBackend(showMessage,options,load){
   const {token}=load;
   if(Date.now()<nucleoUrlFetchQuotaUntil&&!options.manual&&!options.foreground&&!showMessage){
@@ -1480,8 +1486,26 @@ async function loadPortalBackend(showMessage,options,load){
       }
       if(getSession()?.authToken!==token)return false;
       if(!res||res.sucesso===false)throw new Error(res?.erro||res?.error||'A base não confirmou a etapa.');
+      let complete=false;
+      let reportedPeriod;
       if(res.parte!==part||!res.dados||typeof res.dados!=='object'||Array.isArray(res.dados)){
-        throw new Error('A API de produção retornou um formato incompatível na etapa '+part+'. Confira a versão implantada do Apps Script de produção.');
+        if(part!=='core')throw new Error('A base central retornou um formato incompatível na etapa '+part+'.');
+        reportedPeriod=res.filtroPeriodo;
+        stage='Sincronização completa da base central';
+        nucleoSetCentralSyncState('syncing',stage);
+        if(foreground)updateNucleoLoading(stage+'...','Carregando NÚCLEO');
+        if(!isCompletePortalSnapshot(res)){
+          res=await portalJsonp({acao:'portal_load'},90000,syncBase);
+          if(getSession()?.authToken!==token)return false;
+        }
+        if(!isCompletePortalSnapshot(res)){
+          throw new Error(res?.erro||res?.error||'A produção respondeu, mas não devolveu os cadastros e configurações pela rota completa.');
+        }
+        complete=true;
+      }
+      if(part==='core'){
+        load.centralPeriod=res.dados.config?.roSyncPeriod!=null?res.dados.config:
+          reportedPeriod?.periodo?{roSyncPeriod:reportedPeriod.periodo,roSyncDateFrom:reportedPeriod.inicio}:undefined;
       }
 
       applyPortalBackendSnapshot(res);
@@ -1490,7 +1514,10 @@ async function loadPortalBackend(showMessage,options,load){
         try{
           const integration=await readNucleoSavedIntegration();
           if(getSession()?.authToken!==token)return false;
-          if(integration?.roSyncPeriod!=null)applyNucleoCentralConfig({...res.dados.config,...integration});
+          if(integration?.roSyncPeriod!=null){
+            load.centralPeriod=integration;
+            applyNucleoCentralConfig({...res.dados.config,...integration});
+          }
         }catch(error){
           console.warn('A base central não devolveu o período de busca salvo:',error);
         }
@@ -1505,12 +1532,13 @@ async function loadPortalBackend(showMessage,options,load){
 
       // Depois de confirmar configuração, triagem e SACs, leia a planilha
       // antes dos módulos restantes, mantendo as requisições em sequência.
-      if(i>=2&&!roStepStarted&&load.afterRoSetup){
+      if((complete||i>=2)&&!roStepStarted&&load.afterRoSetup){
         if(getSession()?.authToken!==token)return false;
         roStepStarted=true;
-        await load.afterRoSetup();
+        await load.afterRoSetup(load.centralPeriod);
         if(getSession()?.authToken!==token)return false;
       }
+      if(complete)break;
     }
 
     nucleoUrlFetchQuotaUntil=0;
@@ -12280,9 +12308,9 @@ async function loadOfficialRosPaged(settings,onProgress){
   const actualInternas=all.filter(r=>r.__origemBase==='Interna').length;
   return {...meta,quantidade:total,quantidadeInterna:actualInternas,quantidadeExterna:all.length-actualInternas,dados:all,__syncMode:'paged'};
 }
-async function refreshLegacyRoCacheFromApi(force=false){
+async function refreshLegacyRoCacheFromApi(force=false,centralPeriod){
   if(nucleoRoCentralRefreshPromise)return nucleoRoCentralRefreshPromise;
-  nucleoRoCentralRefreshPromise=refreshRosFromOfficialSheets(force);
+  nucleoRoCentralRefreshPromise=refreshRosFromOfficialSheets(force,centralPeriod);
   try{return await nucleoRoCentralRefreshPromise}
   finally{nucleoRoCentralRefreshPromise=null}
 }
@@ -12344,14 +12372,14 @@ async function nucleoRunFullSync(options={}){
 
       let roResult;
       let roFailure='';
-      async function readOfficialRos(){
+      async function readOfficialRos(centralPeriod){
         if(roResult!==undefined||getSession()?.authToken!==token)return;
         if(!getSession()?.permissions||nucleoPersonCan('ros')){
           if(status){
             status.textContent='Atualizando R.O.s e SACs...';
             status.className='statusline';
           }
-          roResult=await refreshLegacyRoCacheFromApi(forceRos);
+          roResult=await refreshLegacyRoCacheFromApi(forceRos,centralPeriod);
           if(roResult===false&&forceRos)roFailure=status?.textContent||'R.O.s e SACs não conferidos com as planilhas centrais.';
         }else{
           roResult=null;
@@ -12417,16 +12445,17 @@ async function nucleoRunFullSync(options={}){
 }
 
 window.nucleoRunFullSync=nucleoRunFullSync;
-async function resolveRoSyncSettings(token){
+async function resolveRoSyncSettings(token,centralPeriod){
   const base=nucleoSessionApiBase(token)||portalApiBase();
   const result=await portalJsonp({acao:'portal_public_config'},20000,base);
   if(getSession()?.authToken!==token)return null;
   if(!result?.sucesso)throw new Error(result?.erro||'Não foi possível consultar o período de sincronização na base central.');
 
-  const roSyncPeriod=String(result.config?.roSyncPeriod??'');
-  const roSyncDateFrom=roSyncPeriod==='custom'?String(result.config?.roSyncDateFrom??''):'';
+  const config=result.config?.roSyncPeriod?result.config:centralPeriod;
+  const roSyncPeriod=String(config?.roSyncPeriod??'');
+  const roSyncDateFrom=roSyncPeriod==='custom'?String(config?.roSyncDateFrom??''):'';
   if(!['all','30','90','180','365','custom'].includes(roSyncPeriod)){
-    throw new Error('A API de teste ainda não informa o período de sincronização. Atualize o Apps Script de teste.');
+    throw new Error('A base central não informou o período de sincronização.');
   }
   if(roSyncPeriod==='custom'&&!/^\d{4}-\d{2}-\d{2}$/.test(roSyncDateFrom)){
     throw new Error('A base central não informou a data inicial do período personalizado.');
@@ -12435,10 +12464,10 @@ async function resolveRoSyncSettings(token){
   return getSavedIntegrationSettings();
 }
 
-async function refreshRosFromOfficialSheets(force=false){
+async function refreshRosFromOfficialSheets(force=false,centralPeriod){
   const token=getSession()?.authToken;
   try{
-    const s=await resolveRoSyncSettings(token);
+    const s=await resolveRoSyncSettings(token,centralPeriod);
     if(!s||getSession()?.authToken!==token)return false;
     const splitNow=force?{internas:[],externas:[]}:readImportedRosByOrigin();
     const periodFiltered=String(s.roSyncPeriod||'all')!=='all';
