@@ -3,9 +3,15 @@ function pendingPresentationCompleted(pdca){
   return Boolean(pdca&&(pdca.apresentadoEm||pdca.presentedAt||pdca.presented===true||
     pdca.presentationCompleted===true||normalizeAnswer(pdca.status||'')==='apresentado'||nucleoPdcaDelivery(pdca)));
 }
+function pendingPresentationFromNucleo(pdca){
+  if(!pdca||pdca.externalPdf||pdca.importedFromSheet)return false;
+  const answers=pdca.answers||pdca.respostas;
+  return !!answers&&Object.entries(answers).some(([key,value])=>
+    /^p\d+$/.test(key)&&typeof value==='string'&&value.trim()!=='');
+}
 function pendingPresentationRows(){
   if(!nucleoPersonFeatureCan('pdca','present'))return [];
-  return getAllSentPdcas().filter(pdca=>canViewPdca(pdca)&&!pendingPresentationCompleted(pdca));
+  return getAllSentPdcas().filter(pdca=>pendingPresentationFromNucleo(pdca)&&canViewPdca(pdca)&&!pendingPresentationCompleted(pdca));
 }
 function showPendingPresentations(){
   if(!nucleoFeatureRequire('pdca','present'))return;
@@ -31,7 +37,7 @@ function renderPendingPresentations(){
 document.addEventListener('click',async event=>{
   const button=event.target.closest?.('[data-presentation-action]');if(!button)return;
   const pdca=findSentPdcaById(button.dataset.pdcaId);
-  if(!pdca||!nucleoPersonFeatureCan('pdca','present')||!canViewPdca(pdca))return;
+  if(!pendingPresentationFromNucleo(pdca)||pendingPresentationCompleted(pdca)||!nucleoPersonFeatureCan('pdca','present')||!canViewPdca(pdca))return;
   if(button.dataset.presentationAction==='open'){
     openPdcaPresentation(pdca);return;
   }
