@@ -3279,7 +3279,11 @@ dialog[open]::backdrop{background:rgba(15,23,42,.58)}
  html[data-nucleo-density="compact"] body :is(.btn,.top-btn,.side-item,.side-module-head) {min-height:44px!important}
 }
 </style>
-</head><body>
+<style>
+.pdca-sector-picker summary{cursor:pointer;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px}
+.pdca-sector-picker summary span{margin-left:6px;font-size:.85em}
+.pdca-sector-list{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;max-height:210px;overflow:auto;margin-top:6px}
+</style></head><body>
 
 <div id="nucleoLoadingOverlay" role="status" aria-live="polite" aria-busy="true">
   <div id="nucleoLoadingCard">
@@ -4027,7 +4031,7 @@ html[data-nucleo-theme="dark"] :is(.side-item,.small,.help,.crumbs,.label){color
     <div><div id="stagePosition" class="small" style="font-weight:700;text-transform:uppercase;letter-spacing:.04em"></div><h3 id="stageTitle" class="section-title" style="margin:4px 0"></h3><div id="stageSubtitle" class="small"></div></div>
     <span id="stageCompletionBadge" class="status-badge">0/0 respondidas</span>
   </div>
-  <div id="pdcaGeminiStatus" class="small" role="status">O Gemini verifica as respostas ao enviar.</div>
+  <div id="pdcaGeminiStatus" class="small" role="status">O Gemini revisa a resposta quando você sai da pergunta.</div>
   <div id="questions"></div>
 </div>
 
@@ -6343,7 +6347,7 @@ function renderSupplierIndicatorsWorkspace(){
 <script src="assets/modules-v2/nc/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/indicators/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/announcements/module.js?v=20261023-modular-full-test-v4-safe"></script>
-<script src="assets/nucleo-app-producao-sistema-v194.js"></script>
+<script src="assets/nucleo-app-producao-sistema-v195.js"></script>
 <script src="assets/ro-apresentacao.js?v=20261201-fila-nucleo"></script>
 <script src="assets/acoes-manuais.js?v=20261126-sgq-todas-acoes"></script>
 <script src="assets/api-source-lock-teste-v171.js?v=20261130-promocao"></script>
