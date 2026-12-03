@@ -3412,7 +3412,7 @@ dialog[open]::backdrop{background:rgba(15,23,42,.58)}
     <div class="side-module" id="modulePersonal">
       <button class="side-module-head" type="button" onclick="toggleSideModule('modulePersonal')"><span class="side-num side-icon"><svg viewBox="0 0 24 24"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h4"/><path d="M9 4V2h6v2"/></svg></span><span><b>Meu acompanhamento</b><small>Pendências e perfil</small></span><span class="side-module-arrow">›</span></button>
       <div class="side-module-body">
-        <button class="side-item" id="navActions" type="button" onclick="showActionsDashboard()"><span class="side-num">✓</span><span><b>Ações</b><small>Minhas, atribuídas e PDCAs</small></span></button>
+        <button class="side-item" id="navActions" type="button" onclick="showActionsDashboard()"><span class="side-num">✓</span><span><b>Ações</b><small>Minhas, atribuídas e PDCAs</small></span><span id="documentActionCount" class="side-pending-badge" hidden></span></button>
         <button class="side-item admin-only" id="navContests" type="button" onclick="showContestations()" style="display:none"><span class="side-num">?</span><span><b>Contestações</b><small>Analisar solicitações</small></span><span id="contestSidebarBadge" class="side-pending-badge hidden">0</span></button>
         <button class="side-item" id="navPendingHub" type="button" onclick="showPendingHub()"><span class="side-num side-icon"><svg viewBox="0 0 24 24"><path d="M12 3a7 7 0 0 1 7 7v4l2 3H3l2-3v-4a7 7 0 0 1 7-7Z"/><path d="M9 20h6"/></svg></span><span><b>Pendências</b><small>Minha central</small></span></button>
       </div>
@@ -4223,6 +4223,7 @@ html[data-nucleo-theme="dark"] :is(.side-item,.small,.help,.crumbs,.label){color
     </div>
   </div>
 
+  <section id="actionsDocumentPending" class="card hidden" style="padding:16px;margin:12px 0"></section>
   <div class="actions-summary">
     <div class="sum-card"><b id="sumPending">0</b><span>Pendentes</span></div>
     <div class="sum-card"><b id="sumOverdue">0</b><span>Atrasadas</span></div>
@@ -6346,7 +6347,7 @@ function renderSupplierIndicatorsWorkspace(){
 <script src="assets/modules-v2/nc/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/indicators/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/announcements/module.js?v=20261023-modular-full-test-v4-safe"></script>
-<script src="assets/nucleo-app-producao-sistema-v204.js"></script>
+<script src="assets/nucleo-app-producao-sistema-v206.js"></script>
 <script src="assets/ro-apresentacao.js?v=20261201-fila-nucleo"></script>
 <script src="assets/acoes-manuais.js?v=20261126-sgq-todas-acoes"></script>
 <script src="assets/api-source-lock-teste-v171.js?v=20261130-promocao"></script>
