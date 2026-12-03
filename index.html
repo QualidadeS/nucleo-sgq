@@ -4059,7 +4059,7 @@ html[data-nucleo-theme="dark"] :is(.side-item,.small,.help,.crumbs,.label){color
 </div>
 <div class="actions" style="justify-content:space-between">
   <div><button id="prevStage" class="btn secondary" onclick="changeStage(-1)">← Etapa anterior</button><button id="nextStage" class="btn secondary" onclick="changeStage(1)">Próxima etapa →</button></div>
-  <div><button class="btn secondary" type="button" onclick="goFirstMissingQuestion()">Ir para primeira pendente</button><button class="btn secondary" type="button" onclick="savePdcaDraftNow(true)">Salvar rascunho</button><div id="pdcaDraftSaveFeedback" class="small" role="status" aria-atomic="true"></div><button id="sendPdcaBtn" class="btn primary" onclick="finishPDCA()" disabled>Enviar PDCA</button><div id="submitHint" class="submit-hint">Preencha todas as perguntas para liberar o envio.</div></div>
+  <div><button class="btn secondary" type="button" onclick="goFirstMissingQuestion()">Ir para primeira pendente</button><button class="btn secondary" type="button" onclick="savePdcaDraftNow(true)">Salvar rascunho</button><div id="pdcaDraftSaveFeedback" class="small" role="status" aria-atomic="true"></div><button id="sendPdcaBtn" class="btn primary" onclick="finishPDCA()" disabled>Enviar PDCA</button><div id="pdcaQueuedStatus" class="small" role="status"></div><div id="pdcaQueuedIssues"></div><div id="submitHint" class="submit-hint">Preencha todas as perguntas para liberar o envio.</div></div>
 </div>
 <div id="pdcaPresentationBox" class="card" style="margin-top:16px;border-left:4px solid #0d6666">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -6346,7 +6346,7 @@ function renderSupplierIndicatorsWorkspace(){
 <script src="assets/modules-v2/nc/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/indicators/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/announcements/module.js?v=20261023-modular-full-test-v4-safe"></script>
-<script src="assets/nucleo-app-producao-sistema-v196.js"></script>
+<script src="assets/nucleo-app-producao-sistema-v197.js"></script>
 <script src="assets/ro-apresentacao.js?v=20261201-fila-nucleo"></script>
 <script src="assets/acoes-manuais.js?v=20261126-sgq-todas-acoes"></script>
 <script src="assets/api-source-lock-teste-v171.js?v=20261130-promocao"></script>
