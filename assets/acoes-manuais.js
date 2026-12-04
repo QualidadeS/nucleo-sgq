@@ -913,6 +913,8 @@ function unifiedActionRowButtons(x){
 }
 function renderActionsDashboard(){
   nucleoRenderDocumentActionPending();
+  const showClient=nucleoCommercialClientVisibility();
+  const clients=nucleoCommercialRoClients(showClient);
   const items=actionDashboardItems();
   const statusFilter=document.getElementById('actionsStatusFilter')?.value||'all';
   const search=normalizeAnswer(document.getElementById('actionsSearch')?.value||'');
@@ -955,7 +957,7 @@ function renderActionsDashboard(){
   const body=document.getElementById('actionsDashboardBody');
   if(!body)return;
   body.innerHTML=filtered.length?filtered.map((x,index)=>`<tr>
-    <td><b>${escapeHtml(x.id||'—')}</b><div class="small">${escapeHtml(x.ro||'—')}</div></td>
+    <td><b>${escapeHtml(x.id||'—')}</b><div class="small">${escapeHtml(x.ro||'—')}</div>${nucleoRoClientLine(clients.get(String(x.ro||'').toUpperCase()),showClient)}</td>
     <td><div class="action-main-text action-summary-text">${escapeHtml(x.acao)}</div></td>
     <td>${escapeHtml(x.responsavel)}<div class="small">${escapeHtml(x.setor)}${x.participantRole?' · '+escapeHtml(x.participantRole):''}</div></td>
     <td><span class="action-pill ${x.status.code}">${escapeHtml(x.status.label)}</span>${x.manualAction&&unifiedActionTracksParts(x.manualAction)?'<div class="small">'+escapeHtml(String(x.progress))+'% concluído'+(unifiedActionPartDone(x.manualAction)?' · Sua parte concluída':'')+'</div>':''}${unifiedIsSgq()&&x.prazo&&!['-','—'].includes(x.prazo)?'<div class="small">Prazo: '+escapeHtml(x.prazo)+'</div>':''}</td>
