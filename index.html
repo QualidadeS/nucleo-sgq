@@ -3728,7 +3728,7 @@ html[data-nucleo-theme="dark"] :is(.side-item,.small,.help,.crumbs,.label){color
     <button id="assignedHistoryTab" class="btn secondary" type="button" onclick="setAssignedLifecycle('history')">Histórico</button>
   </div>
   <div class="assigned-filter-row">
-    <input id="search" placeholder="Buscar por número ou cliente" oninput="nucleoScheduleRoSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();nucleoRunRoSearch()}">
+    <input id="search" placeholder="Buscar por número, cliente ou destinatário" oninput="nucleoScheduleRoSearch()" onkeydown="if(event.key==='Enter'){event.preventDefault();nucleoRunRoSearch()}">
     <button id="assignedFilterButton" class="btn secondary" type="button" aria-haspopup="dialog" onclick="openAssignedFilters()">Filtros</button>
     <select id="assignedSectorFilter" aria-label="Setor responsável" onchange="render()"><option value="all">Todos os setores</option></select>
     <select id="assignedOriginFilter" onchange="render()"><option value="all">Todas as origens</option><option value="Interna">Interna</option><option value="Externa">Externa</option></select>
@@ -6347,7 +6347,7 @@ function renderSupplierIndicatorsWorkspace(){
 <script src="assets/modules-v2/nc/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/indicators/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/announcements/module.js?v=20261023-modular-full-test-v4-safe"></script>
-<script src="assets/nucleo-app-producao-sistema-v210.js"></script>
+<script src="assets/nucleo-app-producao-sistema-v211.js"></script>
 <script src="assets/ro-apresentacao.js?v=20261201-fila-nucleo"></script>
 <script src="assets/acoes-manuais.js?v=20261204-conclusao-por-executor"></script>
 <script src="assets/api-source-lock-teste-v171.js?v=20261130-promocao"></script>
