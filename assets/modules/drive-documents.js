@@ -31,9 +31,11 @@ function nucleoDriveInstallSettings(){
  Object.keys(nucleoDriveLabels).forEach(k=>{document.getElementById('ndFolder_'+k).value=c.driveFolders?.[k]||'';});
 }
 async function nucleoDriveValidateFolder(kind){const el=document.getElementById('ndFolderStatus_'+kind);el.textContent='Validando…';try{const r=await nucleoDriveApi('nucleo_drive_validate',{unit:nucleoDriveUnit(),kind,link:document.getElementById('ndFolder_'+kind).value});el.textContent='Acesso confirmado: '+r.name;}catch(e){el.textContent=e.message;}}
-async function nucleoDriveShow(tab='pdca'){
+async function nucleoDriveShow(tab='pdca',initialLink=null){
  if(!isAdmin())return;
- nucleoDriveState.unit=nucleoDriveUnit();nucleoDriveState.tab=tab;
+ nucleoDriveState.initialPdcaLink=initialLink;
+ nucleoDriveState.unit=initialLink?.unit||nucleoDriveUnit();nucleoDriveState.tab=tab;
+ if(initialLink){nucleoDriveState.pdcaPanel='import';nucleoDriveState.previousId='';}
  let host=document.getElementById('nucleoDriveOverlay');if(host)host.remove();host=document.createElement('div');host.id='nucleoDriveOverlay';host.style.cssText='position:fixed;inset:0;background:#16324d88;z-index:99990;display:flex;padding:20px;align-items:center;justify-content:center';
  host.innerHTML='<div style="background:white;border-radius:16px;padding:22px;width:min(1150px,100%);max-height:94vh;overflow:auto"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 style="margin:0">Arquivos e documentos</h2><button class="btn secondary" onclick="document.getElementById(\'nucleoDriveOverlay\').remove()">Fechar</button></div><div style="display:flex;gap:10px;flex-wrap:wrap;margin:16px 0"><select id="ndUnit" '+(getSession()?.role==='quality'?'disabled':'')+'><option value="matriz">SETA SC — Matriz</option><option value="filial">SETA ES — Unidade Linhares</option></select><button class="btn secondary" onclick="nucleoDriveSwitchTab(\'pdca\')">Respostas de PDCA</button><button class="btn secondary" onclick="nucleoDriveSwitchTab(\'templates\')">Modelos de documentos</button><button class="btn secondary" onclick="nucleoDriveSwitchTab(\'requests\')">Preencher solicitação</button></div><p id="ndStatus" role="status" class="small">Consultando a base central…</p><div id="ndContent"></div></div>';
  if(tab==='pdca'){
@@ -42,7 +44,7 @@ async function nucleoDriveShow(tab='pdca'){
   host.querySelector('button').remove();
   const pane=document.getElementById('pdcaImportView');pane.replaceChildren(host);
  }else{document.body.appendChild(host);if(tab==='requests')host.querySelectorAll('button[onclick*="nucleoDriveSwitchTab"]').forEach(b=>b.remove());}
- document.getElementById('ndUnit').value=nucleoDriveState.unit;document.getElementById('ndUnit').onchange=async()=>{if(nucleoDriveState.busy){document.getElementById('ndUnit').value=nucleoDriveState.unit;return;}nucleoDriveState.unit=document.getElementById('ndUnit').value;nucleoDriveState.selectedPdf=null;nucleoDriveState.previousId='';await nucleoDriveRefresh();};await nucleoDriveRefresh();
+ document.getElementById('ndUnit').value=nucleoDriveState.unit;document.getElementById('ndUnit').onchange=async()=>{if(nucleoDriveState.busy){document.getElementById('ndUnit').value=nucleoDriveState.unit;return;}nucleoDriveState.unit=document.getElementById('ndUnit').value;nucleoDriveState.initialPdcaLink=null;nucleoDriveState.selectedPdf=null;nucleoDriveState.previousId='';await nucleoDriveRefresh();};await nucleoDriveRefresh();
 }
 async function nucleoDriveRefresh(){try{const r=await nucleoDriveApi(nucleoDriveState.tab==='requests'?'nucleo_test_docs_read':'nucleo_drive_overview',nucleoDriveState.tab==='requests'?{mode:'overview'}:{});Object.assign(nucleoDriveState,{pdcaFiles:r.pdcaFiles||[],templates:r.templates||[],documents:r.documents||[]});nucleoDriveSwitchTab(nucleoDriveState.tab);nucleoDriveStatus('Dados da unidade consultados na base central.');}catch(e){nucleoDriveStatus(e.message);}}
 function nucleoDriveSwitchTab(tab){const spec=tab==='pdca'?['pdca','import']:tab==='templates'?['processes','templates']:['documents','prepare'];if(!nucleoFeatureRequire(...spec))return;if(nucleoDriveState.busy)return;nucleoDriveState.tab=tab;const host=document.getElementById('ndContent');if(!host)return;if(tab==='pdca')nucleoDrivePdcaPage(nucleoDriveState.pdcaPanel||'import');else if(tab==='templates')nucleoDriveRenderTemplates();else nucleoDriveRenderRequests();}
@@ -253,6 +255,11 @@ function nucleoDriveRoIdentity(r){
 }
 function nucleoDrivePrepareLinks(){
  if(nucleoDriveState.previousId)return;
+ if(nucleoDriveState.initialPdcaLink){
+   const {ro,sector}=nucleoDriveState.initialPdcaLink;
+   nucleoDriveState.links=[{ro,sector}];
+   return;
+ }
  const p=nucleoDriveState.parsed,candidates=nucleoDriveCandidates();nucleoDriveState.links=[];
  p.numbers.forEach(n=>{
   const matches=new Map();
@@ -291,6 +298,7 @@ async function nucleoDriveSavePdca(){if(!nucleoFeatureRequire('pdca','import'))r
   if(!result?.record||result.record.importComplete!==true||!Array.isArray(result.sentRecords)||!result.sentRecords.length)throw new Error('A base não confirmou a inclusão em PDCAs recebidos. Confira se a versão atual do Apps Script foi publicada antes de tentar novamente.');
   if(getSession()?.authToken!==importToken)throw new Error('A sessão mudou. Sincronize para conferir a importação.');
   stored=true;
+  nucleoDriveState.initialPdcaLink=null;
   const existing=getSentPdcas(),byId=new Map(existing.map(x=>[x.id,x]));result.sentRecords.forEach(x=>byId.set(x.id,x));localStorage.setItem(SENT_PDCA_KEY,JSON.stringify([...byId.values()]));
   const files=nucleoDriveState.pdcaFiles.filter(x=>x.id!==result.record.id);files.push(result.record);nucleoDriveState.pdcaFiles=files;nucleoDriveState.previousId='';nucleoDriveState.selectedPdf=null;nucleoDriveState.links=[];nucleoDriveState.parsed=null;
   const failedPresentations=[];
