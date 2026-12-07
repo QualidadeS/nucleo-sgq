@@ -303,6 +303,7 @@ async function nucleoDriveSavePdca(){if(!nucleoFeatureRequire('pdca','import'))r
     }
   }
   if(getSession()?.authToken!==importToken)return;
+  refreshMenuNotificationBadges();
   nucleoDriveRenderPdca();nucleoDriveSavedNotice(savedRos,result.record.fileName,result.record.id);nucleoDriveStatus(result.alreadyLinked?'Este PDF já estava vinculado. Registro localizado em PDCAs recebidos.':'PDCA confirmado em PDCAs recebidos.');
   if(markPresented){
     nucleoDriveStatus(failedPresentations.length
