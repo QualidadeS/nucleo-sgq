@@ -23,9 +23,25 @@ function pendingPresentationOwnRecord(pdca){
   const author=!!session.email&&[pdca.email,pdca.responsavelEmail,pdca.responderEmail].some(v=>email(v)===email(session.email));
   return (mine||author)&&canViewPdca(pdca);
 }
+function pendingPresentationMissingPdf(pdca){
+  if(!nucleoPdcaUsesAttachedPdf(pdca)||nucleoPdcaDriveFileId(pdca)||pdca.pdcaFileId)return false;
+  if(pdca.controlImported||pdca.legacyMissingPdf||pdca.pdfPending)return true;
+  const tri=getTriageRecordForRoSector(pdca.ro||pdca.roId,pdca.setor||pdca.sector);
+  return !tri?.pdcaFileId;
+}
+function pendingPresentationLinkKey(pdca){
+  const ro=String(pdca.ro||pdca.roId||pdca.numeroRo||'').trim().toUpperCase();
+  const sector=sectorCompareKey(pdca.setor||pdca.sector);
+  const unit=explicitRecordUnit(pdca);
+  return ro&&sector&&unit?JSON.stringify([ro,sector,unit]):'';
+}
 function pendingPresentationRows(){
   if(!pendingPresentationCanConsult())return [];
-  return getAllSentPdcas().filter(pdca=>pendingPresentationOwnRecord(pdca)&&!pendingPresentationCompleted(pdca));
+  const records=getAllSentPdcas().filter(pendingPresentationOwnRecord);
+  const historicalPlaceholder=p=>(p.controlImported||p.legacyMissingPdf||p.pdfPending)&&!nucleoPdcaDriveFileId(p)&&!p.pdcaFileId;
+  const withResponse=new Set(records.filter(p=>!historicalPlaceholder(p)&&!pendingPresentationMissingPdf(p)).map(pendingPresentationLinkKey).filter(Boolean));
+  return records.filter(p=>(pendingPresentationMissingPdf(p)||!pendingPresentationCompleted(p))&&
+    !((historicalPlaceholder(p)||pendingPresentationMissingPdf(p))&&withResponse.has(pendingPresentationLinkKey(p))));
 }
 function refreshPendingPresentationMenu(){
   const button=document.getElementById('navPresentations');
@@ -53,13 +69,18 @@ function renderPendingPresentations(){
   const manage=pendingPresentationCanManage();
   host.innerHTML=rows.length?rows.map(p=>{
     const id=String(p.id||p.pdcaId||''),when=p.sentAt||p.envio||p.createdAt||'';
-    return '<tr><td><b>'+escapeHtml(p.ro||p.roId||'—')+'</b><div class="small">'+escapeHtml(p.cliente||p.client||'')+'</div></td><td>'+escapeHtml(p.setor||p.sector||'—')+'</td><td>'+escapeHtml(canonicalUnitName(p.unidade||p.unit||'')||'—')+'</td><td>'+escapeHtml(formatDateTimeBR(when)||'—')+'</td><td><div class="actions"><button class="btn secondary" type="button" data-presentation-action="open" data-pdca-id="'+escapeHtml(id)+'">'+ (manage?'Abrir apresentação':'Consultar')+'</button>'+(manage?'<button class="btn primary" type="button" data-presentation-action="complete" data-pdca-id="'+escapeHtml(id)+'">Registrar conclusão</button>':'')+'</div></td></tr>';
+    const missing=pendingPresentationMissingPdf(p);
+    const canImport=missing&&nucleoPersonFeatureCan('pdca','import');
+    const open=missing
+      ?'<span class="small">Aguardando PDF do PDCA</span>'+(canImport?'<button class="btn secondary" type="button" onclick="nucleoDriveOpen(\'pdca\')">Vincular PDF</button>':'')
+      :'<button class="btn secondary" type="button" data-presentation-action="open" data-pdca-id="'+escapeHtml(id)+'">'+(manage?'Abrir apresentação':'Consultar')+'</button>';
+    return '<tr><td><b>'+escapeHtml(p.ro||p.roId||'—')+'</b><div class="small">'+escapeHtml(p.cliente||p.client||'')+'</div></td><td>'+escapeHtml(p.setor||p.sector||'—')+'</td><td>'+escapeHtml(canonicalUnitName(p.unidade||p.unit||'')||'—')+'</td><td>'+escapeHtml(formatDateTimeBR(when)||'—')+'</td><td><div class="actions">'+open+(manage&&!missing?'<button class="btn primary" type="button" data-presentation-action="complete" data-pdca-id="'+escapeHtml(id)+'">Registrar conclusão</button>':'')+'</div></td></tr>';
   }).join(''):'<tr><td colspan="5" class="small">'+(query?'Nenhuma resposta corresponde à busca.':'Nenhuma R.O. aguardando apresentação.')+'</td></tr>';
 }
 document.addEventListener('click',async event=>{
   const button=event.target.closest?.('[data-presentation-action]');if(!button)return;
   const pdca=findSentPdcaById(button.dataset.pdcaId);
-  if(!pdca||!pendingPresentationCanConsult()||!pendingPresentationOwnRecord(pdca)||pendingPresentationCompleted(pdca))return;
+  if(!pdca||!pendingPresentationCanConsult()||!pendingPresentationOwnRecord(pdca)||pendingPresentationMissingPdf(pdca)||pendingPresentationCompleted(pdca))return;
   if(button.dataset.presentationAction==='open'){
     if(pendingPresentationCanManage()){openPdcaPresentation(pdca);return;}
     if(nucleoPdcaUsesAttachedPdf(pdca)){
