@@ -29,19 +29,10 @@ function pendingPresentationMissingPdf(pdca){
   const tri=getTriageRecordForRoSector(pdca.ro||pdca.roId,pdca.setor||pdca.sector);
   return !tri?.pdcaFileId;
 }
-function pendingPresentationLinkKey(pdca){
-  const ro=String(pdca.ro||pdca.roId||pdca.numeroRo||'').trim().toUpperCase();
-  const sector=sectorCompareKey(pdca.setor||pdca.sector);
-  const unit=explicitRecordUnit(pdca);
-  return ro&&sector&&unit?JSON.stringify([ro,sector,unit]):'';
-}
 function pendingPresentationRows(){
   if(!pendingPresentationCanConsult())return [];
-  const records=getAllSentPdcas().filter(pendingPresentationOwnRecord);
-  const historicalPlaceholder=p=>(p.controlImported||p.legacyMissingPdf||p.pdfPending)&&!nucleoPdcaDriveFileId(p)&&!p.pdcaFileId;
-  const withResponse=new Set(records.filter(p=>!historicalPlaceholder(p)&&!pendingPresentationMissingPdf(p)).map(pendingPresentationLinkKey).filter(Boolean));
-  return records.filter(p=>(pendingPresentationMissingPdf(p)||!pendingPresentationCompleted(p))&&
-    !((historicalPlaceholder(p)||pendingPresentationMissingPdf(p))&&withResponse.has(pendingPresentationLinkKey(p))));
+  return getAllSentPdcas().filter(pdca=>pendingPresentationOwnRecord(pdca)&&
+    !pendingPresentationMissingPdf(pdca)&&!pendingPresentationCompleted(pdca));
 }
 function refreshPendingPresentationMenu(){
   const button=document.getElementById('navPresentations');
@@ -69,12 +60,8 @@ function renderPendingPresentations(){
   const manage=pendingPresentationCanManage();
   host.innerHTML=rows.length?rows.map(p=>{
     const id=String(p.id||p.pdcaId||''),when=p.sentAt||p.envio||p.createdAt||'';
-    const missing=pendingPresentationMissingPdf(p);
-    const canImport=missing&&nucleoPersonFeatureCan('pdca','import');
-    const open=missing
-      ?'<span class="small">Aguardando PDF do PDCA</span>'+(canImport?'<button class="btn secondary" type="button" onclick="nucleoDriveOpen(\'pdca\')">Vincular PDF</button>':'')
-      :'<button class="btn secondary" type="button" data-presentation-action="open" data-pdca-id="'+escapeHtml(id)+'">'+(manage?'Abrir apresentação':'Consultar')+'</button>';
-    return '<tr><td><b>'+escapeHtml(p.ro||p.roId||'—')+'</b><div class="small">'+escapeHtml(p.cliente||p.client||'')+'</div></td><td>'+escapeHtml(p.setor||p.sector||'—')+'</td><td>'+escapeHtml(canonicalUnitName(p.unidade||p.unit||'')||'—')+'</td><td>'+escapeHtml(formatDateTimeBR(when)||'—')+'</td><td><div class="actions">'+open+(manage&&!missing?'<button class="btn primary" type="button" data-presentation-action="complete" data-pdca-id="'+escapeHtml(id)+'">Registrar conclusão</button>':'')+'</div></td></tr>';
+    const open='<button class="btn secondary" type="button" data-presentation-action="open" data-pdca-id="'+escapeHtml(id)+'">'+(manage?'Abrir apresentação':'Consultar')+'</button>';
+    return '<tr><td><b>'+escapeHtml(p.ro||p.roId||'—')+'</b><div class="small">'+escapeHtml(p.cliente||p.client||'')+'</div></td><td>'+escapeHtml(p.setor||p.sector||'—')+'</td><td>'+escapeHtml(canonicalUnitName(p.unidade||p.unit||'')||'—')+'</td><td>'+escapeHtml(formatDateTimeBR(when)||'—')+'</td><td><div class="actions">'+open+(manage?'<button class="btn primary" type="button" data-presentation-action="complete" data-pdca-id="'+escapeHtml(id)+'">Registrar conclusão</button>':'')+'</div></td></tr>';
   }).join(''):'<tr><td colspan="5" class="small">'+(query?'Nenhuma resposta corresponde à busca.':'Nenhuma R.O. aguardando apresentação.')+'</td></tr>';
 }
 document.addEventListener('click',async event=>{
