@@ -99,7 +99,7 @@ function nucleoDrivePdcaRows(){
    rows=nucleoDriveState.pdcaFiles.slice().reverse().map(p=>({
      text:p.fileName+' · '+p.links.map(l=>l.ro+' / '+l.sector).join(', '),
      status:p.importComplete===false?'Importação incompleta':'Importado · V'+p.version,
-     fileId:p.fileId
+     fileId:p.fileId,recordId:p.id,latest:!nucleoDriveState.pdcaFiles.some(x=>x.previousId===p.id)
    }));
  }else if(nucleoDriveState.pdcaPanel==='no_pdca'){
    const review=typeof nucleoPdcaReviewMap2026==='function'?nucleoPdcaReviewMap2026():{};
@@ -208,6 +208,7 @@ function nucleoDrivePdcaRows(){
      '<div class="card" style="padding:12px;margin:8px 0"><b>'+nucleoDriveEscape(r.text)+'</b><p class="small">'+
      nucleoDriveEscape(r.status)+'</p>'+
      (r.fileId?'<button class="btn secondary" onclick="nucleoDriveViewFile(\''+nucleoDriveEscape(r.fileId)+'\',\'pdcas\')">Abrir PDF</button>':'')+
+     (r.recordId&&r.latest?'<button class="btn secondary" onclick="nucleoDriveEditLinks(\''+nucleoDriveEscape(r.recordId)+'\')">Consultar / corrigir vínculos</button>':'')+
      '</div>'
    ).join('')+
    (rows.length>(nucleoDriveState.pdcaListLimit||20)
@@ -223,10 +224,43 @@ async function nucleoDriveUndoNoPdca(ro,origin){
  await nucleoUnlinkPdcaReview2026(ro,origin);
  if(nucleoDriveState.pdcaPanel==='no_pdca')nucleoDrivePdcaRows();
 }
+function nucleoDriveEditLinks(id,extra=[]){
+ if(!nucleoFeatureRequire('pdca','import')||nucleoDriveState.busy)return;
+ const r=nucleoDriveState.pdcaFiles.find(x=>x.id===id&&x.unit===nucleoDriveState.unit);
+ if(!r||nucleoDriveState.pdcaFiles.some(x=>x.previousId===r.id)){nucleoDriveStatus('Abra a revisão mais recente no histórico.');return;}
+ const current=r.links.map(l=>({...l,sectorConfirmed:true}));
+ const key=l=>String(l.ro).toUpperCase()+'::'+sectorCompareKey(l.sector);
+ for(const l of extra)if(!current.some(x=>key(x)===key(l)))current.push({...l,sectorConfirmed:true});
+ nucleoDriveState.previousId='';nucleoDriveState.initialPdcaLink=null;
+ nucleoDriveState.selectedPdf={existingId:r.id,name:r.fileName,fileId:r.fileId,expectedVersion:r.updatedAt||r.createdAt||''};
+ nucleoDriveState.parsed={numbers:[],responsible:r.responsavel||'',client:r.cliente||'',date:r.documentDate||''};
+ nucleoDriveState.links=current;
+ nucleoDrivePdcaPage('import');
+ nucleoDriveRenderConfirmation();
+ const box=document.getElementById('ndPdcaConfirm');
+ const info=document.createElement('p');info.className='small';info.textContent='PDF já armazenado. Confira os vínculos atuais, adicione os novos ou remova os incorretos. O arquivo original será mantido. A alteração só será aplicada após confirmação.';
+ box.prepend(info);const open=document.createElement('button');open.type='button';open.className='btn secondary';open.textContent='Abrir PDF original';open.onclick=()=>nucleoDriveViewFile(r.fileId,'pdcas');info.after(open);
+ const history=r.linkHistory||[];
+ if(history.length){const detail=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Histórico de alterações dos vínculos';detail.append(summary);for(const h of history.slice().reverse()){const line=document.createElement('p');line.className='small';line.textContent=(h.at||'')+' · '+(h.by||'')+' — Antes: '+(h.before||[]).map(l=>l.ro+' / '+l.sector).join(', ')+' — Depois: '+(h.after||[]).map(l=>l.ro+' / '+l.sector).join(', ');detail.append(line);}box.append(detail);}
+ document.getElementById('ndSavePdca').textContent='Confirmar vínculos do PDF existente';
+ nucleoDriveStatus('Editando vínculos do documento existente.');
+}
+function nucleoDriveDuplicateChoice(record,requested,status){
+ const files=nucleoDriveState.pdcaFiles.filter(x=>x.id!==record.id);files.push(record);nucleoDriveState.pdcaFiles=files;
+ status.textContent='Este PDF já está armazenado. Nenhum arquivo novo foi criado.';
+ document.getElementById('ndDuplicateChoices')?.remove();const box=document.createElement('div');box.id='ndDuplicateChoices';box.className='card';box.style.cssText='padding:12px;margin:8px 0';
+ const existing=record.links.map(l=>l.ro+' / '+l.sector);
+ const next=requested.map(l=>l.ro+' / '+l.sector);
+ box.innerHTML='<b>Vínculos existentes</b><p>'+existing.map(nucleoDriveEscape).join('<br>')+'</p><b>Vínculos solicitados</b><p>'+next.map(nucleoDriveEscape).join('<br>')+'</p>';
+ const action=document.createElement('button');action.className='btn primary';action.textContent='Adicionar / corrigir vínculos';action.onclick=()=>nucleoDriveEditLinks(record.id,requested);box.append(action);
+ const view=document.createElement('button');view.className='btn secondary';view.textContent='Abrir PDF existente';view.onclick=()=>nucleoDriveViewFile(record.fileId,'pdcas');box.append(view);
+ status.after(box);
+ nucleoDriveStatus('Documento localizado. Confira os vínculos antes de alterar.');
+}
 function nucleoDriveStartRevision(id){const r=nucleoDriveState.pdcaFiles.find(x=>x.id===id);if(!r)return;nucleoDriveState.previousId=id;nucleoDriveState.links=r.links.map(l=>({...l}));nucleoDriveStatus('Nova revisão de '+r.fileName+'. Selecione o novo PDF; os vínculos serão preservados.');document.getElementById('ndPdf').scrollIntoView({behavior:'smooth'});}
-async function nucleoDriveListPdfs(more){try{if(!more){nucleoDriveState.files=[];nucleoDriveState.offset=0;}const r=await nucleoDriveApi('nucleo_drive_list',{kind:'pdcas',offset:nucleoDriveState.offset});nucleoDriveState.files.push(...r.items);nucleoDriveState.offset=r.nextOffset;document.getElementById('ndDriveFiles').innerHTML=nucleoDriveState.files.filter(f=>f.mimeType==='application/pdf'&&!nucleoDriveState.pdcaFiles.some(p=>p.fileId===f.id&&p.importComplete===true)).map(f=>'<div style="margin:8px"><button class="btn secondary" onclick="nucleoDriveSelectExisting(\''+nucleoDriveEscape(f.id)+'\')">'+nucleoDriveEscape(f.name)+'</button></div>').join('')+(r.hasMore?'<button class="btn secondary" onclick="nucleoDriveListPdfs(true)">Carregar mais 30 arquivos</button>':'');}catch(e){nucleoDriveStatus(e.message);}}
+async function nucleoDriveListPdfs(more){try{if(!more){nucleoDriveState.files=[];nucleoDriveState.offset=0;}const r=await nucleoDriveApi('nucleo_drive_list',{kind:'pdcas',offset:nucleoDriveState.offset});nucleoDriveState.files.push(...r.items);nucleoDriveState.offset=r.nextOffset;document.getElementById('ndDriveFiles').innerHTML=nucleoDriveState.files.filter(f=>f.mimeType==='application/pdf').map(f=>'<div style="margin:8px"><button class="btn secondary" onclick="nucleoDriveSelectExisting(\''+nucleoDriveEscape(f.id)+'\')">'+nucleoDriveEscape(f.name)+'</button></div>').join('')+(r.hasMore?'<button class="btn secondary" onclick="nucleoDriveListPdfs(true)">Carregar mais 30 arquivos</button>':'');}catch(e){nucleoDriveStatus(e.message);}}
 function nucleoDriveBase64Bytes(b64){return Uint8Array.from(atob(b64),c=>c.charCodeAt(0));}
-async function nucleoDriveSelectExisting(id){const f=nucleoDriveState.files.find(x=>x.id===id);if(!f)return;if(nucleoDriveState.pdcaFiles.some(p=>p.fileId===id&&p.importComplete===true)){nucleoDriveStatus('Este PDF já foi vinculado. Consulte PDCAs recebidos.');return;}nucleoDriveState.selectedPdf={fileId:id,name:f.name};try{nucleoDriveStatus('Lendo o PDF da pasta…');const r=await nucleoDriveApi('nucleo_drive_read',{fileId:id,kind:'pdcas'},90000);await nucleoDriveIdentify(nucleoDriveBase64Bytes(r.base64),f.name);}catch(e){nucleoDriveState.parsed=nucleoDriveParse('',f.name);nucleoDrivePrepareLinks();nucleoDriveRenderConfirmation();nucleoDriveStatus(e.message+' Você pode conferir os vínculos manualmente.');}}
+async function nucleoDriveSelectExisting(id){const f=nucleoDriveState.files.find(x=>x.id===id);if(!f)return;const registered=nucleoDriveState.pdcaFiles.find(p=>p.fileId===id&&p.importComplete===true);if(registered){nucleoDriveEditLinks(registered.id,nucleoDriveState.initialPdcaLink?[nucleoDriveState.initialPdcaLink]:[]);return;}nucleoDriveState.selectedPdf={fileId:id,name:f.name};try{nucleoDriveStatus('Lendo o PDF da pasta…');const r=await nucleoDriveApi('nucleo_drive_read',{fileId:id,kind:'pdcas'},90000);await nucleoDriveIdentify(nucleoDriveBase64Bytes(r.base64),f.name);}catch(e){nucleoDriveState.parsed=nucleoDriveParse('',f.name);nucleoDrivePrepareLinks();nucleoDriveRenderConfirmation();nucleoDriveStatus(e.message+' Você pode conferir os vínculos manualmente.');}}
 async function nucleoDriveReadLocal(){try{const f=document.getElementById('ndPdf').files[0];if(!f)throw new Error('Selecione um PDF.');if(f.size>8*1024*1024)throw new Error('Use um PDF de até 8 MB.');nucleoDriveState.selectedPdf={file:f,name:f.name};nucleoDriveStatus('Identificando o PDF…');await nucleoDriveIdentify(new Uint8Array(await f.arrayBuffer()),f.name);}catch(e){nucleoDriveStatus(e.message);}}
 async function nucleoDriveIdentify(bytes,name){
  let text='';try{const lib=await import(new URL('assets/vendor/pdf.min.mjs',document.baseURI).href);lib.GlobalWorkerOptions.workerSrc=new URL('assets/vendor/pdf.worker.min.mjs',document.baseURI).href;const pdf=await lib.getDocument({data:bytes}).promise;try{for(let i=1;i<=Math.min(pdf.numPages,5);i++){const page=await pdf.getPage(i),content=await page.getTextContent();const rows=new Map();content.items.forEach(item=>{if(!item.str)return;const y=Math.round(item.transform[5]);if(!rows.has(y))rows.set(y,[]);rows.get(y).push(item);});text+=[...rows.entries()].sort((a,b)=>b[0]-a[0]).map(([,items])=>items.sort((a,b)=>a.transform[4]-b.transform[4]).map(x=>x.str).join(' ')).join('\n')+'\n';}}finally{await pdf.destroy();}}catch(e){nucleoDriveStatus('Leitura automática indisponível. Confira os dados manualmente.');}
@@ -275,7 +309,7 @@ function nucleoDriveSectors(ro){
 }
 function nucleoDriveRenderConfirmation(){const p=nucleoDriveState.parsed||{};document.getElementById('ndPdcaConfirm').innerHTML='<h4>'+nucleoDriveEscape(nucleoDriveState.selectedPdf.name)+'</h4><p class="small">Números encontrados: '+nucleoDriveEscape((p.numbers||[]).join(', ')||'nenhum')+'. Confirme todos os vínculos abaixo.</p><div class="grid"><label>Responsável<input id="ndResponsible" value="'+nucleoDriveEscape(p.responsible||'')+'"></label><label>Cliente<input id="ndClient" value="'+nucleoDriveEscape(p.client||'')+'"></label><label>Data do documento<input id="ndDate" value="'+nucleoDriveEscape(p.date||'')+'"></label></div><div id="ndLinks"></div><button class="btn secondary" onclick="nucleoDriveAddLink()">Adicionar R.O. / setor</button> <button class="btn primary" id="ndSavePdca" onclick="nucleoDriveSavePdca()">Confirmar e armazenar resposta</button>'+(nucleoPersonFeatureCan('pdca','present')?'<label style="display:flex;align-items:center;gap:8px;margin-top:12px"><input type="checkbox" id="ndMarkPresented" style="width:auto"> Marcar como apresentada ao armazenar (todos os vínculos acima)</label>':'');nucleoDriveRenderLinks();}
 function nucleoDriveAddLink(){nucleoDriveState.links.push({ro:'',sector:nucleoDriveState.parsed?.sector||''});nucleoDriveRenderLinks();}
-function nucleoDriveRenderLinks(){const candidates=nucleoDriveCandidates();document.getElementById('ndLinks').innerHTML=nucleoDriveState.links.map((l,i)=>{const directed=nucleoDriveSectors(l.ro);const sectors=[...new Set(directed.concat(getConfiguredSectors(nucleoDriveState.unit)))];const identified=l.sector||nucleoDriveState.parsed?.sector||'';const actual=directed.find(x=>sectorCompareKey(x)===sectorCompareKey(identified));const chosen=l.sectorConfirmed?sectors.find(x=>sectorCompareKey(x)===sectorCompareKey(l.sector)):actual;l.sector=chosen||(!identified&&directed.length===1?directed[0]:'');return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">'+(l.matchWarning&&!l.ro?'<p class="small" style="width:100%;color:#9b3b12">'+nucleoDriveEscape('R.O. '+l.identifiedNumber+' '+l.identifiedOrigin+' — '+l.matchWarning)+'</p>':'')+(!l.sector?'<p class="small" style="width:100%">Setor direcionado não identificado. Selecione o setor.</p>':'')+'<select onchange="nucleoDriveState.links['+i+'].ro=this.value;nucleoDriveState.links['+i+'].sector=\'\';nucleoDriveState.links['+i+'].sectorConfirmed=false;nucleoDriveRenderLinks()"><option value="">Selecione a R.O.</option>'+candidates.map(r=>{const key=r.numero||r.id;return '<option value="'+nucleoDriveEscape(key)+'" '+(key===l.ro?'selected':'')+'>'+nucleoDriveEscape(key+' · '+(r.cliente||''))+'</option>';}).join('')+'</select><select onchange="nucleoDriveState.links['+i+'].sector=this.value;nucleoDriveState.links['+i+'].sectorConfirmed=true;nucleoDriveRenderLinks()"><option value="">Setor direcionado</option>'+sectors.map(sector=>'<option '+(sectorCompareKey(sector)===sectorCompareKey(l.sector)?'selected':'')+' value="'+nucleoDriveEscape(sector)+'">'+nucleoDriveEscape(sector)+'</option>').join('')+'</select><button class="btn secondary" onclick="nucleoDriveState.links.splice('+i+',1);nucleoDriveRenderLinks()">Remover</button></div>';}).join('');nucleoDriveUpdateClient();}
+function nucleoDriveRenderLinks(){const candidates=nucleoDriveCandidates();document.getElementById('ndLinks').innerHTML=nucleoDriveState.links.map((l,i)=>{const directed=nucleoDriveSectors(l.ro);const sectors=[...new Set(directed.concat(getConfiguredSectors(nucleoDriveState.unit),l.sectorConfirmed&&l.sector?[l.sector]:[]))];const identified=l.sector||nucleoDriveState.parsed?.sector||'';const actual=directed.find(x=>sectorCompareKey(x)===sectorCompareKey(identified));const chosen=l.sectorConfirmed?sectors.find(x=>sectorCompareKey(x)===sectorCompareKey(l.sector)):actual;l.sector=chosen||(!identified&&directed.length===1?directed[0]:'');return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">'+(l.matchWarning&&!l.ro?'<p class="small" style="width:100%;color:#9b3b12">'+nucleoDriveEscape('R.O. '+l.identifiedNumber+' '+l.identifiedOrigin+' — '+l.matchWarning)+'</p>':'')+(!l.sector?'<p class="small" style="width:100%">Setor direcionado não identificado. Selecione o setor.</p>':'')+'<select onchange="nucleoDriveState.links['+i+'].ro=this.value;nucleoDriveState.links['+i+'].sector=\'\';nucleoDriveState.links['+i+'].sectorConfirmed=false;nucleoDriveRenderLinks()"><option value="">Selecione a R.O.</option>'+((l.ro&&!candidates.some(r=>String(r.numero||r.id)===l.ro))?[{numero:l.ro},...candidates]:candidates).map(r=>{const key=r.numero||r.id;return '<option value="'+nucleoDriveEscape(key)+'" '+(key===l.ro?'selected':'')+'>'+nucleoDriveEscape(key+' · '+(r.cliente||''))+'</option>';}).join('')+'</select><select onchange="nucleoDriveState.links['+i+'].sector=this.value;nucleoDriveState.links['+i+'].sectorConfirmed=true;nucleoDriveRenderLinks()"><option value="">Setor direcionado</option>'+sectors.map(sector=>'<option '+(sectorCompareKey(sector)===sectorCompareKey(l.sector)?'selected':'')+' value="'+nucleoDriveEscape(sector)+'">'+nucleoDriveEscape(sector)+'</option>').join('')+'</select><button class="btn secondary" onclick="nucleoDriveState.links.splice('+i+',1);nucleoDriveRenderLinks()">Remover</button></div>';}).join('');nucleoDriveUpdateClient();}
 function nucleoDriveUpdateClient(){
  const input=document.getElementById('ndClient');if(!input)return;
  const candidates=nucleoDriveCandidates(),clients=[...new Set(nucleoDriveState.links.map(l=>candidates.find(r=>String(r.numero||r.id)===l.ro)?.cliente).filter(Boolean))];
@@ -289,30 +323,38 @@ async function nucleoDriveSavePdca(){if(!nucleoFeatureRequire('pdca','import'))r
  const importToken=getSession()?.authToken;
  try{
   if(!nucleoDriveState.links.length||nucleoDriveState.links.some(l=>!l.ro||!l.sector))throw new Error('Selecione a R.O. e o setor de cada vínculo.');
-  if(!confirm('Confirma estes vínculos?\n'+nucleoDriveState.links.map(l=>l.ro+' — '+l.sector).join('\n'))){status.textContent='Confirmação cancelada. Nenhuma resposta foi armazenada.';return;}
+  const editing=nucleoDriveState.selectedPdf?.existingId;
+  const oldRecord=editing?nucleoDriveState.pdcaFiles.find(x=>x.id===editing):null;
+  const removed=oldRecord?.links.filter(l=>!nucleoDriveState.links.some(n=>n.ro===l.ro&&sectorCompareKey(n.sector)===sectorCompareKey(l.sector)))||[];
+  if(!confirm('Confirma estes vínculos?\n'+nucleoDriveState.links.map(l=>l.ro+' — '+l.sector).join('\n')+(removed.length?'\n\nSerão retirados os vínculos incorretos:\n'+removed.map(l=>l.ro+' — '+l.sector).join('\n'):'') )){status.textContent='Confirmação cancelada. Nenhuma resposta foi armazenada.';return;}
   const selected=nucleoDriveState.selectedPdf,metadata={links:nucleoDriveState.links.map(l=>({...l,sectorConfirmed:true})),responsible:document.getElementById('ndResponsible').value,client:document.getElementById('ndClient').value,date:document.getElementById('ndDate').value},savedRos=metadata.links.map(l=>l.ro);
+  if(editing){metadata.existingId=editing;metadata.linkMode='replace';metadata.expectedVersion=selected.expectedVersion;}
   status.textContent='Armazenando na base central. Aguarde a confirmação…';
   const params={metadata:JSON.stringify(metadata),previousId:nucleoDriveState.previousId||''};let result;
-  if(selected.fileId){params.fileId=selected.fileId;nucleoDriveState.busy=true;try{result=await nucleoDriveApi('nucleo_drive_pdca',{...params,eventoId:'ND-'+Date.now()+'-'+Math.random().toString(36).slice(2)},120000);}finally{nucleoDriveState.busy=false;}}
+  if(selected.existingId){result=await nucleoDriveMutation('nucleo_drive_pdca',params);}
+  else if(selected.fileId){params.fileId=selected.fileId;nucleoDriveState.busy=true;try{result=await nucleoDriveApi('nucleo_drive_pdca',{...params,eventoId:'ND-'+Date.now()+'-'+Math.random().toString(36).slice(2)},120000);}finally{nucleoDriveState.busy=false;}}
   else{params.fileData=await fileToBase64(selected.file);params.fileName=selected.name;result=await nucleoDriveMutation('nucleo_drive_pdca',params);}
+  if(getSession()?.authToken!==importToken)throw new Error('A sessão mudou. Sincronize para conferir a importação.');
+  if(result?.requiresLinkDecision&&result.record){nucleoDriveDuplicateChoice(result.record,metadata.links,status);return;}
   if(!result?.record||result.record.importComplete!==true||!Array.isArray(result.sentRecords)||!result.sentRecords.length)throw new Error('A base não confirmou a inclusão em PDCAs recebidos. Confira se a versão atual do Apps Script foi publicada antes de tentar novamente.');
   if(getSession()?.authToken!==importToken)throw new Error('A sessão mudou. Sincronize para conferir a importação.');
   stored=true;
   nucleoDriveState.initialPdcaLink=null;
-  const existing=getSentPdcas(),byId=new Map(existing.map(x=>[x.id,x]));result.sentRecords.forEach(x=>byId.set(x.id,x));localStorage.setItem(SENT_PDCA_KEY,JSON.stringify([...byId.values()]));
+  const existing=getSentPdcas(),byId=new Map(existing.filter(x=>!(result.removedSentIds||[]).includes(x.id)).map(x=>[x.id,x]));result.sentRecords.forEach(x=>byId.set(x.id,x));localStorage.setItem(SENT_PDCA_KEY,JSON.stringify([...byId.values()]));
   const files=nucleoDriveState.pdcaFiles.filter(x=>x.id!==result.record.id);files.push(result.record);nucleoDriveState.pdcaFiles=files;nucleoDriveState.previousId='';nucleoDriveState.selectedPdf=null;nucleoDriveState.links=[];nucleoDriveState.parsed=null;
   const failedPresentations=[];
   if(markPresented){
     status.textContent='PDF armazenado. Registrando a apresentação…';
-    for(const pdca of result.sentRecords){
+    for(const pdca of result.sentRecords.filter(x=>metadata.links.some(l=>l.ro===x.ro&&sectorCompareKey(l.sector)===sectorCompareKey(x.setor)))){
       if(getSession()?.authToken!==importToken)return;
       try{await nucleoSavePdcaPresented(pdca);}
       catch(error){failedPresentations.push(pdca.ro+' · '+(pdca.setor||'')+' — '+error.message);}
     }
   }
   if(getSession()?.authToken!==importToken)return;
+  if(result.reused&&typeof nucleoRunFullSync==='function'){try{await nucleoRunFullSync({force:true});}catch(_){} }
   refreshMenuNotificationBadges();
-  nucleoDriveRenderPdca();nucleoDriveSavedNotice(savedRos,result.record.fileName,result.record.id);nucleoDriveStatus(result.alreadyLinked?'Este PDF já estava vinculado. Registro localizado em PDCAs recebidos.':'PDCA confirmado em PDCAs recebidos.');
+  nucleoDriveRenderPdca();nucleoDriveSavedNotice(savedRos,result.record.fileName,result.record.id);nucleoDriveStatus(result.alreadyLinked?'Este PDF já estava vinculado. Registro localizado em PDCAs recebidos.':result.reused?'Vínculos atualizados. PDF original preservado.':'PDCA confirmado em PDCAs recebidos.');
   if(markPresented){
     nucleoDriveStatus(failedPresentations.length
       ? 'PDF armazenado. Apresentação pendente em '+failedPresentations.join('; ')+'. Registre pela tela de R.O.s atribuídas.'
