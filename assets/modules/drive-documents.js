@@ -45,6 +45,15 @@ async function nucleoDriveShow(tab='pdca',initialLink=null){
   const pane=document.getElementById('pdcaImportView');pane.replaceChildren(host);
  }else{document.body.appendChild(host);if(tab==='requests')host.querySelectorAll('button[onclick*="nucleoDriveSwitchTab"]').forEach(b=>b.remove());}
  document.getElementById('ndUnit').value=nucleoDriveState.unit;document.getElementById('ndUnit').onchange=async()=>{if(nucleoDriveState.busy){document.getElementById('ndUnit').value=nucleoDriveState.unit;return;}nucleoDriveState.unit=document.getElementById('ndUnit').value;nucleoDriveState.initialPdcaLink=null;nucleoDriveState.selectedPdf=null;nucleoDriveState.previousId='';await nucleoDriveRefresh();};await nucleoDriveRefresh();
+ if(initialLink?.existingIds?.length&&nucleoDriveState.initialPdcaLink===initialLink){
+   const files=nucleoDriveState.pdcaFiles.filter(x=>initialLink.existingIds.includes(x.id)&&x.unit===nucleoDriveState.unit);
+   const box=document.getElementById('ndPdcaConfirm');if(box){const message=document.createElement('p');message.textContent='Há mais de um PDF vinculado à R.O. Escolha qual deve ser regularizado.';box.append(message);files.forEach(record=>{const button=document.createElement('button');button.className='btn secondary';button.textContent=record.fileName;button.onclick=()=>nucleoDriveApplyExisting(record,[]);box.append(button);});}
+ }
+ if(initialLink?.existingId&&nucleoDriveState.initialPdcaLink===initialLink){
+   const record=nucleoDriveState.pdcaFiles.find(x=>x.id===initialLink.existingId&&x.unit===nucleoDriveState.unit);
+   if(record)nucleoDriveApplyExisting(record,[]);
+   else nucleoDriveStatus('O vínculo mudou na base. Selecione o PDF ou sincronize novamente.');
+ }
 }
 async function nucleoDriveRefresh(){try{const r=await nucleoDriveApi(nucleoDriveState.tab==='requests'?'nucleo_test_docs_read':'nucleo_drive_overview',nucleoDriveState.tab==='requests'?{mode:'overview'}:{});Object.assign(nucleoDriveState,{pdcaFiles:r.pdcaFiles||[],templates:r.templates||[],documents:r.documents||[],linkEditingApi:r.pdcaLinkEditingVersion||0});nucleoDriveSwitchTab(nucleoDriveState.tab);nucleoDriveStatus('Dados da unidade consultados na base central.');}catch(e){nucleoDriveStatus(e.message);}}
 function nucleoDriveSwitchTab(tab){const spec=tab==='pdca'?['pdca','import']:tab==='templates'?['processes','templates']:['documents','prepare'];if(!nucleoFeatureRequire(...spec))return;if(nucleoDriveState.busy)return;nucleoDriveState.tab=tab;const host=document.getElementById('ndContent');if(!host)return;if(tab==='pdca')nucleoDrivePdcaPage(nucleoDriveState.pdcaPanel||'import');else if(tab==='templates')nucleoDriveRenderTemplates();else nucleoDriveRenderRequests();}
@@ -160,10 +169,10 @@ function nucleoDrivePdcaRows(){
      );
      sectors.forEach(sector=>{
        const imported=nucleoDriveState.pdcaFiles.some(p=>
-         p.importComplete!==false&&p.links.some(l=>l.ro===ro&&sectorCompareKey(l.sector)===sectorCompareKey(sector))
+         !nucleoDriveState.pdcaFiles.some(x=>x.previousId===p.id)&&p.links.some(l=>nucleoAssignedRoIdentity(l.ro)===nucleoAssignedRoIdentity(ro)&&sectorCompareKey(l.sector)===sectorCompareKey(sector))
        );
        const answered=responses.some(p=>
-         p.ro===ro&&sectorCompareKey(p.setor)===sectorCompareKey(sector)&&/respond|apresent/i.test(p.status||'')
+         nucleoAssignedRoIdentity(p.ro||p.roId||p.numeroRo)===nucleoAssignedRoIdentity(ro)&&sectorCompareKey(p.setor||p.sector||p.responsibleSector)===sectorCompareKey(sector)&&!pendingPresentationMissingPdf(p)
        );
        if(!imported&&!answered)rows.push({
          text:ro+' · '+(r.cliente||'')+' · '+sector,
