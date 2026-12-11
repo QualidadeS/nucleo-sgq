@@ -3576,6 +3576,7 @@ html[data-nucleo-theme="dark"] :is(.side-item,.small,.help,.crumbs,.label){color
     <button class="btn secondary" type="button" onclick="document.getElementById('cfgIntegration').scrollIntoView()">Integração e sincronização</button>
     <button class="btn secondary" type="button" onclick="openUnitDriveSettings()">Unidades e pastas do Drive</button>
     <button class="btn secondary" type="button" onclick="document.getElementById('nucleoSystemEmailHistory').scrollIntoView()">Histórico de e-mails</button>
+    <button class="btn secondary" type="button" onclick="document.getElementById('nucleoSheetAudit').scrollIntoView()">Auditoria da planilha</button>
   </nav>
 
   <section class="settings-block" id="nucleoOperationHistory">
@@ -3601,6 +3602,17 @@ html[data-nucleo-theme="dark"] :is(.side-item,.small,.help,.crumbs,.label){color
     <p id="nucleoOperationHistoryStatus" role="status"></p>
     <div class="system-table"><table><thead><tr><th>Horário</th><th>Conta</th><th>Operação</th><th>Registro</th><th>Detalhes</th></tr></thead><tbody id="nucleoOperationHistoryRows"></tbody></table></div>
     <button class="btn secondary" id="nucleoOperationHistoryMore" hidden type="button">Carregar mais</button>
+  </section>
+  <section class="settings-block" id="nucleoSheetAudit">
+    <h3>Auditoria da planilha oficial</h3>
+    <p class="small">Alterações executadas pelo Núcleo nas abas Interna, Externa e Controle. Não inclui edições manuais no Google Sheets. Registro disponível a partir da V238.</p>
+    <div class="actions">
+      <label>Data <input type="date" id="nucleoSheetAuditDay" onchange="nucleoRenderSheetAudit()"></label>
+      <button class="btn secondary" type="button" onclick="nucleoRenderSheetAudit()">Consultar</button>
+    </div>
+    <p id="nucleoSheetAuditStatus" role="status"></p>
+    <div class="system-table"><table style="min-width:1000px;table-layout:auto"><thead><tr><th>Data e hora</th><th>Usuário Núcleo</th><th>Conta Google executora</th><th>Operação</th><th>R.O.</th><th>Aba</th><th>Célula</th><th>Antes</th><th>Solicitado</th><th>Depois</th><th>Confirmação</th></tr></thead><tbody id="nucleoSheetAuditRows"></tbody></table></div>
+    <button class="btn secondary" id="nucleoSheetAuditMore" hidden type="button" onclick="nucleoRenderSheetAudit(true)">Carregar mais</button>
   </section>
   <div id="nucleoSistemaMonitoramento">
   <form class="actions" onsubmit="event.preventDefault();nucleoOpenSistemaTeste()">
@@ -6373,7 +6385,7 @@ function renderSupplierIndicatorsWorkspace(){
 <script src="assets/modules-v2/nc/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/indicators/module.js?v=20261023-modular-full-test-v4-safe"></script>
 <script src="assets/modules-v2/announcements/module.js?v=20261023-modular-full-test-v4-safe"></script>
-<script src="assets/nucleo-app-producao-sistema-v237.js"></script>
+<script src="assets/nucleo-app-producao-sistema-v238.js"></script>
 <script src="assets/ro-apresentacao.js?v=20261207-fila-pdca-confirmado"></script>
 <script src="assets/acoes-manuais.js?v=20261204-cliente-comercial"></script>
 <script src="assets/api-source-lock-teste-v171.js?v=20261130-promocao"></script>
