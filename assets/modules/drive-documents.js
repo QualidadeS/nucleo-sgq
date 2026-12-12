@@ -572,10 +572,47 @@ function nucleoDriveScrollToConfirmation(){
 }
 const ndPreviousConfirmation=nucleoDriveRenderConfirmation;
 nucleoDriveRenderConfirmation=function(){ndPreviousConfirmation();nucleoDriveScrollToConfirmation();};
+const nucleoDriveLinkSearches=new WeakMap();
+function nucleoDriveRoNumberMatches(ro,query){
+ const clean=value=>String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const key=clean(ro), search=clean(query);
+ if(!search)return true;
+ const number=search.match(/^(?:RO)?(IN|EX)?(\d+)$/);
+ if(!number)return key.includes(search);
+ const candidate=key.match(/^(?:RO)?(IN|EX)?(\d+)$/);
+ if(!candidate||(number[1]&&number[1]!==candidate[1]))return false;
+ const digits=number[2];
+ return candidate[2].includes(digits)||candidate[2].replace(/^0+(?=\d)/,'').includes(digits.replace(/^0+(?=\d)/,''));
+}
+function nucleoDriveAddRoSearch(row,link){
+ const select=row.querySelector('select');
+ if(!select)return;
+ const input=document.createElement('input');
+ input.type='search';input.placeholder='Pesquisar pelo número da R.O.';
+ input.autocomplete='off';input.setAttribute('aria-label','Pesquisar pelo número da R.O.');
+ input.style.width='100%';input.value=nucleoDriveLinkSearches.get(link)||'';
+ const [placeholder,...options]=Array.from(select.options);
+ if(!placeholder)return;
+ function filter(){
+   const picked=select.value;
+   const matches=options.filter(option=>nucleoDriveRoNumberMatches(option.value,input.value));
+   const matchedOptions=new Set(matches);
+   const visible=options.filter(option=>option.value===picked||matchedOptions.has(option));
+   placeholder.textContent=matches.length||!input.value.trim()?'Selecione a R.O.':'Nenhuma R.O. encontrada';
+   select.replaceChildren(placeholder,...visible);
+   select.value=picked;
+ }
+ input.addEventListener('input',()=>{
+   nucleoDriveLinkSearches.set(link,input.value);
+   filter();
+ });
+ select.before(input);
+ if(input.value)filter();
+}
 const ndPreviousLinks=nucleoDriveRenderLinks;
 nucleoDriveRenderLinks=function(){
  ndPreviousLinks();const host=document.getElementById('ndLinks');
- nucleoDriveState.links.forEach((link,i)=>{const row=host.children[i];if(!row)return;const ro=nucleoDriveCandidates().find(r=>String(r.numero||r.id)===link.ro),user=ro?resolveRoClaimant(ro):null;
+ nucleoDriveState.links.forEach((link,i)=>{const row=host.children[i];if(!row)return;nucleoDriveAddRoSearch(row,link);const ro=nucleoDriveCandidates().find(r=>String(r.numero||r.id)===link.ro),user=ro?resolveRoClaimant(ro):null;
  const info=document.createElement('div');info.style.cssText='flex-basis:100%;padding:10px;background:#f1f5f9;border-radius:8px';
  info.innerHTML='<b>Reclamante na R.O.:</b> '+nucleoDriveEscape(ro?roRegistrantName(ro)||'Não informado':'Selecione uma R.O.')+'<br><b>Cadastro identificado:</b> '+nucleoDriveEscape(user?personDisplayName(user)+' · '+(user.sector||''):'Não identificado com segurança — o SGQ deverá escolher o cadastro.')+'<br><span class="small">Esta é uma sugestão. A confirmação do reclamante será feita antes de disponibilizar no Núcleo.</span>';
  const edit=document.createElement('button');edit.className='btn secondary';edit.textContent='Alterar reclamante';edit.disabled=!ro;edit.onclick=()=>nucleoDriveEditClaimant(link.ro,info);info.appendChild(document.createElement('br'));info.appendChild(edit);
