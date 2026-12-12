@@ -296,7 +296,7 @@ async function nucleoDriveIdentify(bytes,name){
 }
 function nucleoDriveParse(text,name){
  const lines=String(text||'').split('\n'),filename=String(name||'').replace(/\.pdf$/i,'');
- const fileMatch=filename.match(/^(.*?)R\.?\s*O\.?[-_ ]+(\d+(?:[\s_,;]+(?:e\s*)?\d+)*)[-_ ]+(intern[oa]|extern[oa])(?:[-_ ]+(.*))?$/i);
+ const fileMatch=filename.match(/^(.*?)R\.?\s*O\.?[-_ ]+(\d+(?:[-–—\s_,;]+(?:e\s*)?\d+)*)[-_ ]+(intern[oa]|extern[oa])(?:[-_ ]+(.*))?$/i);
  const field=label=>{const line=lines.find(l=>new RegExp(label,'i').test(l))||'';const match=line.match(new RegExp(label+'\\s*:?\\s*(.*?)(?=\\s+(?:Setor|Tipo de|R\\.?O|Cliente|Data|Respons[aá]vel)\\s*:?|$)','i'));const value=match?.[1]?.trim()||'';return /^(?:Setor:?|Tipo de.*|Cliente:?|Respons[aá]vel:?)$/i.test(value)?'':value;};
  let numberText=fileMatch?.[2]||'';
  if(!numberText){const line=lines.find(l=>/\bR\.?\s*O\.?[-_ ]*:?\s*\d/i.test(l))||'';const match=line.match(/\bR\.?\s*O\.?[-_ ]*:?\s*([\d\s,;eE]+)/i);numberText=match?.[1]||'';}
@@ -304,7 +304,8 @@ function nucleoDriveParse(text,name){
  const source=fileMatch?.[3]||text+' '+name;
  const origin=/\bextern[oa]\b|\bRO[-_ ]EX[-_ ]/i.test(source)?'Externa':/\bintern[oa]\b|\bRO[-_ ]IN[-_ ]/i.test(source)?'Interna':'';
  const fileSector=fileMatch?fileMatch[1].replace(/[-_,\s]+$/,''):'';
- return {numbers,origin,sector:fileSector||field('Setor'),responsible:fileMatch?.[4]?.trim()||field('Respons[aá]vel'),client:field('Cliente'),date:field('Data')};
+ const date=field('Data').match(/\b(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}-\d{2}-\d{2})\b/)?.[0]||'';
+ return {numbers,origin,sector:fileSector||field('Setor'),responsible:fileMatch?.[4]?.trim()||field('Respons[aá]vel'),client:field('Cliente'),date};
 }
 function nucleoDriveCandidates(){return getAllRoRecords().filter(r=>explicitRecordUnit(r)===nucleoDriveState.unit);}
 function nucleoDriveRoIdentity(r){
