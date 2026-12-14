@@ -4053,7 +4053,10 @@ html[data-nucleo-theme="dark"] :is(.side-item,.small,.help,.crumbs,.label){color
 <section id="pdcaView" class="card hidden"><button class="back" onclick="if(savePdcaDraftNow())showDetail()">← Voltar para a R.O.</button>
 <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap">
   <div><h2 style="margin:0">Responder PDCA</h2><div id="pRo" class="small"></div></div>
-  <span class="badge">17 perguntas obrigatórias</span>
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+    <button class="btn secondary" type="button" onclick="openRoReport(pdcaReviewRo())">Ver R.O.</button>
+    <span class="badge">17 perguntas obrigatórias</span>
+  </div>
 </div>
 <section id="roInvestigationPdca" class="settings-block" style="margin:12px 0"></section>
 <div style="margin:14px 0 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
